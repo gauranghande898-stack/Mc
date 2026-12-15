@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Eaglercraft 1.5.2</title>
+  <title>Eaglercraft 1.5.2 Touch</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     html, body {
       width: 100%; height: 100%; background: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
@@ -16,27 +16,83 @@
     #launcher {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 14px;
-      background: #141414; z-index: 20; padding: 20px; text-align: center;
+      background: #141414; z-index: 50; padding: 20px; text-align: center;
     }
     #start-btn {
       padding: 16px 34px; font-size: 20px; font-weight: 700;
       background: #3c8527; color: #fff; border: none; border-radius: 10px;
     }
     #start-btn:disabled { background: #444; color: #999; }
-    #game_frame { width: 100%; height: 100%; }
+    #game_frame { width: 100%; height: 100%; position: relative; z-index: 1; }
+
+    /* Touch Controls Overlay */
+    #touch-ui {
+      position: fixed; inset: 0; pointer-events: none; z-index: 30; display: none;
+    }
+    .t-btn {
+      position: absolute; pointer-events: auto;
+      background: rgba(255, 255, 255, 0.22); border: 2px solid rgba(255, 255, 255, 0.45);
+      color: #fff; font-weight: bold; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; backdrop-filter: blur(2px);
+    }
+    .t-btn:active, .t-btn.active { background: rgba(255, 255, 255, 0.5); }
+
+    /* Left D-Pad */
+    #btn-w { left: 82px; bottom: 148px; width: 58px; height: 58px; }
+    #btn-s { left: 82px; bottom: 24px;  width: 58px; height: 58px; }
+    #btn-a { left: 20px; bottom: 86px;  width: 58px; height: 58px; }
+    #btn-d { left: 144px; bottom: 86px; width: 58px; height: 58px; }
+    #btn-sneak { left: 82px; bottom: 86px; width: 58px; height: 58px; font-size: 11px; }
+
+    /* Right Action Buttons */
+    #btn-jump  { right: 26px; bottom: 32px;  width: 72px; height: 72px; border-radius: 50%; }
+    #btn-break { right: 112px; bottom: 96px; width: 66px; height: 66px; }
+    #btn-place { right: 26px; bottom: 120px; width: 66px; height: 66px; }
+
+    /* Top Utility Buttons */
+    #btn-inv { right: 20px; top: 18px; width: 54px; height: 42px; font-size: 13px; }
+    #btn-esc { left: 20px; top: 18px; width: 54px; height: 42px; font-size: 13px; }
+    #btn-toggle { left: 84px; top: 18px; width: 70px; height: 42px; font-size: 12px; }
   </style>
 </head>
 <body>
   <div id="launcher">
-    <h2>Eaglercraft 1.5.2 (3GB RAM Mode)</h2>
+    <h2>Eaglercraft 1.5.2 (iPad Touch)</h2>
     <button id="start-btn" disabled>Loading engine...</button>
-    <p id="gp-status" style="font-size:13px; color:#aaa;">Press any controller button to connect</p>
+    <p style="font-size:13px; color:#aaa;">Drag screen to look • Buttons appear in-game</p>
   </div>
+
   <div id="game_frame"></div>
 
+  <div id="touch-ui">
+    <div id="btn-esc" class="t-btn">ESC</div>
+    <div id="btn-toggle" class="t-btn">Hide UI</div>
+    <div id="btn-inv" class="t-btn">INV</div>
+
+    <div id="btn-w" class="t-btn">▲</div>
+    <div id="btn-a" class="t-btn">◀</div>
+    <div id="btn-sneak" class="t-btn">SNEAK</div>
+    <div id="btn-d" class="t-btn">▶</div>
+    <div id="btn-s" class="t-btn">▼</div>
+
+    <div id="btn-break" class="t-btn">MINE</div>
+    <div id="btn-place" class="t-btn">PLACE</div>
+    <div id="btn-jump" class="t-btn">JUMP</div>
+  </div>
+
   <script>
-    // Force 0.75x pixel scale to cut iPad 8 Retina VRAM usage by ~75%
-    Object.defineProperty(window, "devicePixelRatio", { get: () => 0.75 });
+    // Aggressive VRAM saving for iPad 8 (3GB RAM)
+    Object.defineProperty(window, "devicePixelRatio", { get: () => 0.55 });
+
+    // Disable WebGL antialiasing to save ~150MB GPU memory
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+      if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") {
+        attrs = Object.assign({}, attrs, { antialias: false, preserveDrawingBuffer: false, powerPreference: "low-power" });
+      }
+      return origGetContext.call(this, type, attrs);
+    };
 
     // Prevent iPadOS Safari pointer-lock crashes
     Element.prototype.requestPointerLock = function() {
@@ -47,7 +103,7 @@
     };
 
     const btn = document.getElementById("start-btn");
-    const gpText = document.getElementById("gp-status");
+    const touchUI = document.getElementById("touch-ui");
 
     const script = document.createElement("script");
     script.src = "classes.js";
@@ -64,6 +120,8 @@
       } catch (e) {}
 
       document.getElementById("launcher").style.display = "none";
+      touchUI.style.display = "block";
+
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
       }
@@ -79,58 +137,103 @@
       if (typeof main === "function") main();
     });
 
-    // Wired/Bluetooth Gamepad Support
-    window.addEventListener("gamepadconnected", (e) => {
-      gpText.textContent = "Controller: " + e.gamepad.id;
-    });
-
-    const keyState = {};
-    function sendKey(code, keyCode, down) {
-      if (!!keyState[code] === down) return;
-      keyState[code] = down;
-      const ev = new KeyboardEvent(down ? "keydown" : "keyup", {
-        code: code, key: code.replace("Key", "").toLowerCase(),
-        keyCode: keyCode, which: keyCode, bubbles: true
+    // Keyboard & Mouse event helpers
+    function triggerKey(code, key, keyCode, isDown) {
+      const ev = new KeyboardEvent(isDown ? "keydown" : "keyup", {
+        code: code, key: key, keyCode: keyCode, which: keyCode, bubbles: true
       });
       document.dispatchEvent(ev);
       window.dispatchEvent(ev);
     }
 
-    function sendMouse(button, down) {
+    function triggerMouse(button, isDown) {
       const canvas = document.querySelector("#game_frame canvas");
       if (!canvas) return;
-      canvas.dispatchEvent(new MouseEvent(down ? "mousedown" : "mouseup", {
-        button: button, buttons: down ? (button === 0 ? 1 : 2) : 0, bubbles: true
+      canvas.dispatchEvent(new MouseEvent(isDown ? "mousedown" : "mouseup", {
+        button: button, buttons: isDown ? (button === 0 ? 1 : 2) : 0, bubbles: true
       }));
     }
 
-    function pollGamepad() {
-      const gps = navigator.getGamepads ? navigator.getGamepads() : [];
-      const gp = gps[0] || gps[1] || gps[2] || gps[3];
-      if (gp) {
-        const dead = 0.25;
-        sendKey("KeyW", 87, gp.axes[1] < -dead);
-        sendKey("KeyS", 83, gp.axes[1] > dead);
-        sendKey("KeyA", 65, gp.axes[0] < -dead);
-        sendKey("KeyD", 68, gp.axes[0] > dead);
-        sendKey("Space", 32, gp.buttons[0]?.pressed);
-        sendKey("ShiftLeft", 16, gp.buttons[1]?.pressed);
-        sendKey("KeyE", 69, gp.buttons[3]?.pressed);
-        sendMouse(0, gp.buttons[7]?.pressed);
-        sendMouse(2, gp.buttons[6]?.pressed);
+    function bindHoldKey(id, code, key, keyCode) {
+      const el = document.getElementById(id);
+      el.addEventListener("touchstart", (e) => {
+        e.preventDefault(); el.classList.add("active"); triggerKey(code, key, keyCode, true);
+      });
+      const end = (e) => {
+        e.preventDefault(); el.classList.remove("active"); triggerKey(code, key, keyCode, false);
+      };
+      el.addEventListener("touchend", end);
+      el.addEventListener("touchcancel", end);
+    }
 
-        const canvas = document.querySelector("#game_frame canvas");
-        if (canvas && (Math.abs(gp.axes[2]) > dead || Math.abs(gp.axes[3]) > dead)) {
-          canvas.dispatchEvent(new MouseEvent("mousemove", {
-            movementX: gp.axes[2] * 14, movementY: gp.axes[3] * 14, bubbles: true
-          }));
+    function bindHoldMouse(id, button) {
+      const el = document.getElementById(id);
+      el.addEventListener("touchstart", (e) => {
+        e.preventDefault(); el.classList.add("active"); triggerMouse(button, true);
+      });
+      const end = (e) => {
+        e.preventDefault(); el.classList.remove("active"); triggerMouse(button, false);
+      };
+      el.addEventListener("touchend", end);
+      el.addEventListener("touchcancel", end);
+    }
+
+    bindHoldKey("btn-w", "KeyW", "w", 87);
+    bindHoldKey("btn-a", "KeyA", "a", 65);
+    bindHoldKey("btn-s", "KeyS", "s", 83);
+    bindHoldKey("btn-d", "KeyD", "d", 68);
+    bindHoldKey("btn-jump", "Space", " ", 32);
+    bindHoldKey("btn-sneak", "ShiftLeft", "Shift", 16);
+    bindHoldKey("btn-inv", "KeyE", "e", 69);
+    bindHoldKey("btn-esc", "Escape", "Escape", 27);
+    bindHoldMouse("btn-break", 0);
+    bindHoldMouse("btn-place", 2);
+
+    // Hide/Show controls button (useful in menus)
+    let hidden = false;
+    document.getElementById("btn-toggle").addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      hidden = !hidden;
+      document.querySelectorAll(".t-btn").forEach(b => {
+        if (b.id !== "btn-toggle") b.style.display = hidden ? "none" : "flex";
+      });
+      e.target.textContent = hidden ? "Show UI" : "Hide UI";
+    });
+
+    // Touch drag anywhere on the screen to look around
+    let lookTouchId = null, lastX = 0, lastY = 0;
+    document.getElementById("game_frame").addEventListener("touchstart", (e) => {
+      if (lookTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        lookTouchId = t.identifier;
+        lastX = t.clientX;
+        lastY = t.clientY;
+      }
+    }, { passive: true });
+
+    document.getElementById("game_frame").addEventListener("touchmove", (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookTouchId) {
+          const dx = (t.clientX - lastX) * 1.8;
+          const dy = (t.clientY - lastY) * 1.8;
+          lastX = t.clientX;
+          lastY = t.clientY;
+          const canvas = document.querySelector("#game_frame canvas");
+          if (canvas) {
+            canvas.dispatchEvent(new MouseEvent("mousemove", {
+              movementX: dx, movementY: dy, bubbles: true
+            }));
+          }
         }
       }
-      requestAnimationFrame(pollGamepad);
-    }
-    requestAnimationFrame(pollGamepad);
+    }, { passive: true });
+
+    document.getElementById("game_frame").addEventListener("touchend", (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === lookTouchId) lookTouchId = null;
+      }
+    });
   </script>
 </body>
 </html>
-
-  
